@@ -72,3 +72,12 @@ The follow-up audit found that a heap-allocated `shared_ptr<SmokeHandle>` holder
 6. Do not move any Supertonic files into production `android/app/`; do not merge PR #2 without explicit approval.
 
 The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_DEVICE_HARNESS_READINESS_AUDIT_2026-12-09.md`.
+
+
+## Verification closure update — 2026-12-09 15:xx local time
+
+- Fresh ARM64 workflow [48300819170](https://github.com/sokfrut-tech/OGAM/actions/runs/48300819170) PASSED on `931791c55aa2b0758a4b461154d3eeb1892b6c7a`, including NDK compile/link, AArch64 ELF, no ORT/curl, 16 KB PT_LOAD assertions, and five JNI exports.
+- Fresh ASan/UBSan host concurrency workflow [48300819190](https://github.com/sokfrut-tech/OGAM/actions/runs/48300819190) PASSED on the same commit.
+- Current PR #2 head was advanced by audit documentation after that code commit; no native source changed after the verified code head.
+- The previous note that the updated JNI translation unit still needed a fresh NDK build is superseded: that build is now VERIFIED.
+- Remaining: Kotlin bridge + standalone Android smoke APK, real model asset manifest/hash set, installation and synthesis on OPPO PGEM10. These remain NOT IMPLEMENTED / NOT TESTED.
