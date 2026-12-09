@@ -110,3 +110,12 @@ This Kotlin lifecycle correction is on the current PR head and is being rechecke
 - Install on physical OPPO PGEM10, load real Supertonic-3 assets, synthesize Russian text: NOT TESTED.
 - No audio playback or listening-quality evaluation yet.
 - Production `android/app/` unchanged; PR #2 remains Draft and unmerged.
+
+
+## Model asset provenance gate (2026-12-09)
+
+The current candidate is [Vocabook/Supertonic-3-LiteRT](https://huggingface.co/Vocabook/Supertonic-3-LiteRT), a four-graph FP32 LiteRT export with tokenizer/config and ten voice-style JSON files. Its model card reports fixed T=128/L=64 shapes and an export path from Supertone Supertonic-3 ONNX weights through PyTorch and `litert_torch.convert`.
+
+Important caveat: the model card reports a localized text-encoder parity maximum delta of 0.11 (mean about 0.00025) versus ONNX Runtime. Russian waveform/audio evaluation is therefore required; the model card's numerical parity is not an audio-quality guarantee.
+
+The source model base revision is recorded in `research/voice/OGAM_SUPERTONIC_LITERT_MODEL_ASSET_PROVENANCE_2026-12-09.md`. The converted export repository's immutable revision and exact SHA-256 values for the four graphs, tokenizer/config and voice styles have **not** yet been captured. The app still performs filename/structure checks only. Do not treat a selected directory as authenticated or production-ready until the exact export revision and pinned hashes are independently verified and enforced by the app.
