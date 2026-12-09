@@ -112,3 +112,25 @@ This is a source-level mitigation, not yet a closed verification gate. It must p
 ### Additional ELF assertions added after the successful run
 
 The workflow now also explicitly checks all three `PT_LOAD` segments have `0x4000` alignment and verifies exactly five JNI native entry points are exported. These new assertions are pending a fresh Actions run and must not be described as passed yet.
+
+
+## 8. Final refreshed native verification — 2026-12-09
+
+The first attempt at the new JNI export assertion failed because the hosted runner did not expose `llvm-nm` on PATH. This was an environment/tool-discovery issue, not a native compile failure. The workflow now resolves `llvm-nm` from the installed Android NDK toolchain explicitly.
+
+Fresh run [48300819170](https://github.com/sokfrut-tech/OGAM/actions/runs/48300819170) completed SUCCESS on commit `931791c55aa2b0758a4b461154d3eeb1892b6c7a`. All stages passed:
+- generation cancellation host test;
+- exact Google Maven LiteRT 2.3.2 AAR, native library and notice hash checks;
+- pinned speech-core and utf8proc checkout plus cancellation patch application;
+- Android API 24 / arm64-v8a JNI cross-compile and link;
+- ELF AArch64 verification;
+- no ONNX Runtime / libcurl dynamic dependency;
+- all three PT_LOAD segments explicitly asserted at 16 KB alignment;
+- exactly five JNI native entry points asserted in the exported symbol table;
+- evidence artifact uploaded.
+
+The separate ASan/UBSan handle-registry workflow [48300819190](https://github.com/sokfrut-tech/OGAM/actions/runs/48300819190) also completed SUCCESS on the same commit.
+
+The subsequent commit `c18958e5...` only updated this audit document. Thus the source and workflow changes under test are the same as the current PR head's implementation, with documentation appended afterwards.
+
+**Status update:** native harness build, link, ELF checks and host concurrency tests are now VERIFIED in GitHub Actions. This does not create an installable Android app or prove runtime operation on PGEM10. Kotlin bridge/APK, real Supertonic weights and device measurements remain open.
