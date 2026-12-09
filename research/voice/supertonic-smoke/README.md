@@ -79,3 +79,34 @@ The selected directory is copied byte-for-byte into the app's private files dire
 - Native library compile/link + ELF checks and C++ host concurrency suites: verified separately as recorded above.
 - Installing the APK, loading actual model weights, Russian synthesis on physical OPPO PGEM10, audio quality, latency, memory and thermal behavior: **NOT TESTED**.
 - Do not copy any of this project into production `android/app/` and do not merge PR #2 without explicit approval.
+
+
+## Android smoke APK build verified (2026-12-09)
+
+The first standalone APK build has completed successfully:
+- [Research Supertonic LiteRT ARM64 Smoke run 48303005047](https://github.com/sokfrut-tech/OGAM/actions/runs/48303005047) — SUCCESS on PR head `7994add0f09eb5ccc7ae654369881a554350f1d8`.
+- Android NDK arm64-v8a/API24 native JNI compile/link succeeded.
+- Gradle `:app:assembleDebug` completed with `BUILD SUCCESSFUL`.
+- APK packaging checks confirmed `lib/arm64-v8a/libLiteRt.so` and `lib/arm64-v8a/libjarvis_supertonic_smoke.so`.
+- AAPT permission inspection rejected neither because the APK requests no `INTERNET` nor `RECORD_AUDIO`.
+- Evidence artifact `supertonic-litert232-arm64-smoke-evidence`, ID `16284238446`, ZIP SHA-256 `b36f3e514b9afd5e97d12f13081e9333af6dfcf42b5a450710eaaf6b6a8fcd92`, contains the APK, ELF reports and license notices.
+
+The APK is a real installable debug research artifact, but no model weights are embedded. The app copies a user-selected extracted Supertonic model directory into app-private storage, validates expected filenames/folders, loads CPU graphs, and generates PCM statistics. It **does not play audio** in this first iteration.
+
+### Kotlin lifecycle follow-up
+
+A source review identified a possible handle leak if the Activity is destroyed while native model creation is running. The app now:
+- marks Activity teardown explicitly;
+- publishes a newly created native handle back to the UI thread;
+- destroys the new handle instead if teardown happened before publication;
+- guards worker-to-UI status updates after Activity destruction.
+
+This Kotlin lifecycle correction is on the current PR head and is being rechecked by fresh Android build CI. The successful APK run above predates this last lifecycle correction; do not claim that exact APK artifact contains the correction until the new run passes.
+
+### Current boundary
+
+- Android app + JNI compile/package: verified on run 48303005047; latest Kotlin lifecycle correction: pending fresh build.
+- Model bundle SHA-256 manifest and per-file verification: not yet implemented.
+- Install on physical OPPO PGEM10, load real Supertonic-3 assets, synthesize Russian text: NOT TESTED.
+- No audio playback or listening-quality evaluation yet.
+- Production `android/app/` unchanged; PR #2 remains Draft and unmerged.
