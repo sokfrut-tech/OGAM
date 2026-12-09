@@ -83,11 +83,29 @@ jobs:
           JNI_EXPORTS="$(grep -c 'Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_native' out/elf/defined-symbols.txt)"
           test "$JNI_EXPORTS" -eq 5
 
-      - name: Upload notices and ELF inspection artifact
+      - name: Build isolated offline Supertonic smoke APK
+        run: |
+          APP_LIBS="research/voice/supertonic-smoke/android-app/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$APP_LIBS"
+          cp out/litert/jni/arm64-v8a/libLiteRt.so "$APP_LIBS/libLiteRt.so"
+          cp build-arm64/libjarvis_supertonic_smoke.so "$APP_LIBS/libjarvis_supertonic_smoke.so"
+          android/gradlew --no-daemon -p research/voice/supertonic-smoke/android-app :app:assembleDebug
+          APK="research/voice/supertonic-smoke/android-app/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libLiteRt.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libjarvis_supertonic_smoke.so'
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" > out/elf/smoke-apk-permissions.txt
+          if grep -E "android.permission.(INTERNET|RECORD_AUDIO)" out/elf/smoke-apk-permissions.txt; then
+            echo "ERROR: Offline smoke APK unexpectedly requests network or microphone permission"
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > out/elf/smoke-apk-badging.txt
+      - name: Upload notices, ELF inspection, and standalone smoke APK
         uses: actions/upload-artifact@v4
         with:
           name: supertonic-litert232-arm64-smoke-evidence
           path: |
             out/notices/
             out/elf/
+            research/voice/supertonic-smoke/android-app/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
