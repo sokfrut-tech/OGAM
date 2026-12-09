@@ -36,3 +36,10 @@ This directory contains the clean isolated native TTS-only prototype requested i
 - `supertonic_cancel_gate.h` now explicitly includes `<cstddef>` for its public `size_t` callback signature.
 - The full ARM64 smoke workflow now runs on pull requests that touch the isolated harness or its workflow, in addition to manual dispatch. Host race tests are run through CTest so both cancellation and registry suites are exercised before the Android NDK compile/link stage.
 - **Pending evidence:** the newly-triggered PR run must pass on the final updated head. The prior successful ASan/UBSan run did not include these JNI callback edits or the latest NDK workflow changes.
+
+
+## Superseded-request cancellation (2026-12-09)
+
+- `nativeBeginRequest` now calls `gate.cancel_all()` and `tts->cancel()` while holding the request lifecycle mutex before publishing the next generation token.
+- This closes a resource-use gap: invalidating stale callback generations alone would drop their PCM callbacks but could leave the old ODE synthesis consuming CPU while the new request waits on `synth_mutex`. The new path advances the model cancellation epoch as well.
+- The change is isolated to the research JNI adapter. It requires the fresh ARM64 workflow and host concurrency checks now triggered by PR changes; it is not yet included in the previous passing build evidence.
