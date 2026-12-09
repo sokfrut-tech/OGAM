@@ -8,12 +8,21 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(BUILD_HOST_RACE_TEST "Build standalone C++ generation-cancellation race stress test (no Android NDK required)" OFF)
 
 if(BUILD_HOST_RACE_TEST)
+  enable_testing()
+  find_package(Threads REQUIRED)
   add_executable(supertonic_cancel_race_test
     ${CMAKE_CURRENT_SOURCE_DIR}/supertonic_cancel_race_test.cpp
   )
-  find_package(Threads REQUIRED)
   target_include_directories(supertonic_cancel_race_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
   target_link_libraries(supertonic_cancel_race_test PRIVATE Threads::Threads)
+  add_test(NAME supertonic_cancel_race_test COMMAND supertonic_cancel_race_test)
+
+  add_executable(supertonic_handle_registry_test
+    ${CMAKE_CURRENT_SOURCE_DIR}/supertonic_handle_registry_test.cpp
+  )
+  target_include_directories(supertonic_handle_registry_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  target_link_libraries(supertonic_handle_registry_test PRIVATE Threads::Threads)
+  add_test(NAME supertonic_handle_registry_test COMMAND supertonic_handle_registry_test)
   return()
 endif()
 
