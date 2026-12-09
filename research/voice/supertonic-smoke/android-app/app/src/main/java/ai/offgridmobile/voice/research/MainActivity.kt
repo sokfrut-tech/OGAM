@@ -23,9 +23,10 @@ import kotlin.math.max
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var input: EditText
-    private var nativeHandle = 0L
+    @Volatile private var nativeHandle = 0L
     private var activeGeneration = 0L
-    private var busy = false
+    @Volatile private var busy = false
+    @Volatile private var destroyed = false
 
     companion object {
         private const val REQUEST_MODEL_FOLDER = 7301
@@ -132,6 +133,7 @@ class MainActivity : Activity() {
                 check(staging.renameTo(destination)) { "Не удалось завершить копирование моделей." }
                 val validated = discoverModels(destination)
                 runOnUiThread {
+                    if (destroyed || isFinishing || isDestroyed) return@runOnUiThread
                     busy = false
                     setStatus(
                         "Модели скопированы в приватное хранилище приложения.\n" +
@@ -142,6 +144,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
+                    if (destroyed || isFinishing || isDestroyed) return@runOnUiThread
                     busy = false
                     setStatus("Ошибка копирования/проверки: " + error.message)
                 }
@@ -201,15 +204,15 @@ class MainActivity : Activity() {
             return
         }
         busy = true
+        val previousHandle = nativeHandle
+        nativeHandle = 0L
         setStatus("Загружаю LiteRT-графы на CPU. Первая загрузка может занять время…")
         thread(name = "supertonic-model-load") {
             val started = SystemClock.elapsedRealtime()
             try {
+                if (destroyed) return@thread
+                if (previousHandle != 0L) SupertonicSmokeBridge.nativeDestroy(previousHandle)
                 val paths = discoverModels(root)
-                if (nativeHandle != 0L) {
-                    SupertonicSmokeBridge.nativeDestroy(nativeHandle)
-                    nativeHandle = 0L
-                }
                 val created = SupertonicSmokeBridge.nativeCreate(
                     paths.duration.absolutePath,
                     paths.encoder.absolutePath,
@@ -220,10 +223,16 @@ class MainActivity : Activity() {
                     false,
                 )
                 check(created != 0L) { "Native model handle creation returned zero." }
-                nativeHandle = created
                 val elapsed = SystemClock.elapsedRealtime() - started
                 val pssMb = Debug.getPss() / 1024.0
                 runOnUiThread {
+                    if (destroyed || isFinishing || isDestroyed) {
+                        // The Activity may have been destroyed while nativeCreate ran.
+                        // Release the newly-created registry handle instead of leaking it.
+                        SupertonicSmokeBridge.nativeDestroy(created)
+                        return@runOnUiThread
+                    }
+                    nativeHandle = created
                     busy = false
                     setStatus(
                         "Модели загружены на CPU.\n" +
@@ -234,6 +243,7 @@ class MainActivity : Activity() {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
+                    if (destroyed || isFinishing || isDestroyed) return@runOnUiThread
                     busy = false
                     setStatus("Ошибка загрузки LiteRT: " + error.message)
                 }
@@ -295,8 +305,9 @@ class MainActivity : Activity() {
                         "PSS процесса: " + String.format(Locale.US, "%.1f", Debug.getPss() / 1024.0) + " MiB"
                     )
                 runOnUiThread {
+                    if (destroyed || isFinishing || isDestroyed) return@runOnUiThread
                     busy = false
-                    if (!isFinishing && !isDestroyed) setStatus(result)
+                    setStatus(result)
                 }
             }
         } catch (error: Exception) {
@@ -361,6 +372,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         val handle = nativeHandle
         nativeHandle = 0L
         if (handle != 0L) {
