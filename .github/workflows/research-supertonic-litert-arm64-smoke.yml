@@ -69,11 +69,16 @@ jobs:
           file build-arm64/libjarvis_supertonic_smoke.so | tee out/elf/file.txt
           readelf -h build-arm64/libjarvis_supertonic_smoke.so | tee out/elf/header.txt
           readelf -d build-arm64/libjarvis_supertonic_smoke.so | tee out/elf/dynamic.txt
+          readelf -lW build-arm64/libjarvis_supertonic_smoke.so | tee out/elf/program-headers.txt
+          llvm-nm -D --defined-only build-arm64/libjarvis_supertonic_smoke.so | tee out/elf/defined-symbols.txt
           grep -q 'AArch64' out/elf/header.txt
           if grep -iE 'onnxruntime|libcurl' out/elf/dynamic.txt; then
             echo "ERROR: Unexpected ORT or libcurl dependency leaked into smoke binary"
             exit 1
           fi
+          awk '/LOAD/ { count++; if ($NF != "0x4000") bad=1 } END { if (count != 3 || bad) exit 1 }' out/elf/program-headers.txt
+          JNI_EXPORTS="$(grep -c 'Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_native' out/elf/defined-symbols.txt)"
+          test "$JNI_EXPORTS" -eq 5
 
       - name: Upload notices and ELF inspection artifact
         uses: actions/upload-artifact@v4
