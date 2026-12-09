@@ -1,0 +1,86 @@
+# Supertonic-3 PGEM10 Device Harness Readiness Audit
+
+Date: 2026-12-09  
+Repository: `sokfrut-tech/OGAM`  
+Research branch: `docs/research-breeno-coloros-2026-11-22`  
+PR: `#2` (Draft; do not merge)  
+Target: OPPO Find X6 Pro PGEM10 / SM8550 / Android 16 / ColorOS 16.0.5
+
+## 1. Verified baseline carried forward
+
+The independent LiteRT verification is recorded in `OGAM_LITERT_232_AAR_HASH_AND_ELF_VERIFICATION_2026-12-09.md`:
+
+- Google Maven `com.google.ai.edge.litert:litert:2.3.2` AAR: 7,640,090 bytes; SHA-256 `4d1f26b47f89e501940cbfb6e165faf3e600a7213af02e9816d39a49614bf702`, matching the official sidecar.
+- `jni/arm64-v8a/libLiteRt.so`: 5,629,696 bytes; SHA-256 `6acacb3cb6b96b5a4f23b45d7bb8df2b305458ec894d62f646224b73d180dbd5`.
+- ELF64 AArch64, SONAME `libLiteRt.so`, three 16 KB-aligned PT_LOAD segments, no ONNX Runtime or libcurl dependency, 702 defined exported symbols (435 LiteRt-prefixed).
+- AAR includes LICENSE and THIRD_PARTY_NOTICE.txt; preserve both if redistributing extracted runtime binaries.
+- The isolated smoke library was cross-compiled for Android API 24 / arm64-v8a with NDK r27d. The source closure includes Supertonic, tokenizer, text chunker, TTSInterface post-processing and Ooura de-esser; no ONNX Runtime or libcurl.
+- The cancellation epoch patch and host C++ race tests are documented in `supertonic-smoke/README.md`.
+
+These facts close artifact provenance and isolated native compile/link gates. They do not prove that the Supertonic model weights load or synthesize on PGEM10.
+
+## 2. Device-launchability gap found in source-tree review
+
+The current `research/voice/supertonic-smoke/` tree contains CMake, native JNI C++, a cancellation gate, a C++ host race test, and the cancellation patch. It does **not** contain a Kotlin/Java `SupertonicSmokeBridge` class, an Android manifest, an Android application module/Gradle wrapper, or an installable smoke APK.
+
+The native JNI exports are named for `ai_offgridmobile_voice_research_SupertonicSmokeBridge`. A successful shared-library cross-build therefore proves compile/link and exported JNI symbols, but it does not by itself prove that Android can load the library, resolve the native methods, provide model paths, or execute inference.
+
+**Required next artifact:** a minimal research-only Android smoke app (not production `android/app/`) with:
+- Kotlin bridge matching every JNI signature exactly;
+- a minimal manifest and arm64-only build target, API 24+;
+- safe app-private model/voice asset installation and path validation;
+- explicit user-triggered load / synthesize / cancel / unload controls;
+- structured log output with runtime version, selected execution provider, model file hashes, sample rate, output sample count and error details;
+- no microphone permission, AudioRecord, AudioTrack, network access, or automatic background service.
+
+The first on-device run should use CPU only. Do not add Qualcomm NPU packages or infer NPU execution from LiteRT linkage.
+
+## 3. JNI handle lifetime issue to resolve before device execution
+
+Source review of `supertonic_tts_smoke_jni.cpp` found a native handle-lifetime race that is not covered by the standalone `SupertonicCancelGate` host test:
+
+- `nativeSynthesize`, `nativeBeginRequest`, and `nativeCancelGeneration` dereference the raw `shared_ptr<SmokeHandle>*` stored in `handle_ptr`.
+- `nativeDestroy` cancels through that pointer and then deletes the holder.
+- If a bridge calls one of the other JNI methods concurrently with `nativeDestroy`, a method may dereference the holder while it is being deleted. Copying the shared_ptr protects the SmokeHandle only after the copy succeeds; it does not make concurrent access to the holder itself safe.
+
+This is a source-level concurrency risk, not a reproduced device crash. The current native adapter has no checked Kotlin wrapper in the repository to establish a serialized Java-side lifecycle contract.
+
+**Required correction before exposing the JNI adapter to a device test:** use a synchronized native handle registry or another explicit acquire/release lifetime protocol so every JNI entry obtains a strong handle reference while destruction atomically closes the handle and prevents new acquisitions. Ensure in-flight operations are cancelled and joined/released before destroying the TTS object. Add native tests that race synthesize/begin/cancel against destroy and verify no use-after-free under ASan/TSan. Do not rely only on a Kotlin comment or caller convention.
+
+Also validate cancellation semantics for simultaneous requests: the current `SmokeHandle` contains one TTS instance and a `synth_mutex`; the bridge must serialize model calls and must not let a stale cancel token cancel a newer generation. The generation gate tests cover token isolation, but they do not prove the full JNI object lifetime.
+
+## 4. PGEM10 benchmark protocol after the harness gate closes
+
+Use the existing `JARVIS_RUSSIAN_AUDIO_EVALUATION_CORPUS_V1_2026-11-22.md`; do not invent a second corpus. Preserve identical input text, voice, speed and step count across repeats.
+
+### Before the first inference
+- Record exact Android build, ColorOS build, battery percentage, ambient/device thermal state, free memory and storage.
+- Verify model-card/license provenance and SHA-256 for all four Supertonic graph files, tokenizer assets and voice-style files.
+- Keep the phone offline during the local inference test; the smoke app must not request network permissions.
+- Record LiteRT runtime SHA-256 and the actual backend selected. Start CPU-only; any NPU experiment is a separate later track.
+
+### Initial CPU smoke and measurements
+- First perform one short sentence load/synthesis/unload smoke, then the corpus.
+- At least 3 cold and 5 warm runs for each selected fixed utterance; retain failures and outliers.
+- Record cold model load, warm load, TTFA (first non-silent PCM), synthesis wall time, generated audio duration, RTF, chunk count and chunk cadence, output sample rate, peak PSS/RSS, CPU utilization, thermal status and battery delta.
+- Capture logcat errors and native crash output. Do not retain personal voice recordings; this is TTS output evaluation.
+- Listener-score intelligibility, naturalness, Russian stress/homographs, numbers/dates/units, technical vocabulary, prosody and voice consistency on a 1–5 scale.
+- Repeat after thermal soak to detect sustained slowdown or memory instability.
+
+### Acceptance boundary
+A smoke success means only that the pinned model can load and synthesize a small test on this specific handset. Production selection requires repeatable corpus quality, median/p95 performance, stable memory/thermal behavior, correct cancellation, license review, and comparison against at least one alternative on the same handset.
+
+## 5. Status
+
+| Gate | Status |
+|---|---|
+| LiteRT 2.3.2 AAR/hash/ELF/provenance | CLOSED / independently re-verified |
+| Isolated NDK r27d arm64 compile/link | CLOSED / documented |
+| Host cancellation gate stress + sanitizers | CLOSED / documented |
+| Installable Android smoke app / Kotlin bridge | OPEN / NOT PRESENT IN RESEARCH TREE |
+| JNI handle lifetime race | OPEN / SOURCE REVIEW FINDING |
+| Supertonic-3 weights and voice assets pinned by hash for device run | OPEN / verify before packaging |
+| Physical PGEM10 inference and Russian corpus benchmark | OPEN / NOT TESTED |
+| Production `android/app/` integration | BLOCKED BY POLICY UNTIL DEVICE EVIDENCE AND USER APPROVAL |
+
+No production app source, Gradle dependency, manifest, permissions, microphone/audio ownership, or voice routing was changed by this audit. No PR was merged.
