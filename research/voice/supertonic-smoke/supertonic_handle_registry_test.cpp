@@ -56,6 +56,7 @@ void test_concurrent_acquire_erase_stress() {
     });
   }
   start.store(true, std::memory_order_release);
+  while (acquired.load(std::memory_order_acquire) == 0) std::this_thread::yield();
   auto owner = registry.erase(id);
   for (auto& worker : workers) worker.join();
   owner.reset();
