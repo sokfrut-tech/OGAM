@@ -2,6 +2,10 @@ name: Research Supertonic LiteRT ARM64 Smoke
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "research/voice/supertonic-smoke/**"
+      - ".github/workflows/research-supertonic-litert-arm64-smoke.yml"
 
 permissions:
   contents: read
@@ -18,7 +22,7 @@ jobs:
         run: |
           cmake -S research/voice/supertonic-smoke -B build-race -DBUILD_HOST_RACE_TEST=ON
           cmake --build build-race --parallel
-          ./build-race/supertonic_cancel_race_test
+          ctest --test-dir build-race --output-on-failure
 
       - name: Download official Google Maven LiteRT 2.3.2 AAR and verify hashes
         run: |
