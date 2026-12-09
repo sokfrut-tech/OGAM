@@ -18,3 +18,13 @@ This directory contains the clean isolated native TTS-only prototype requested i
   - `readelf -lW`: all 3 `PT_LOAD` segments aligned to **`0x4000` (16 KB)**.
   - `llvm-nm -D --defined-only` / `--undefined-only`: all **5** `Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_native*` JNI symbols exported; `191` undefined dynamic symbols (`169` `@LIBC`, `20` `LiteRt*@VERS_1.0`, `__android_log_print`, weak `memfd_create` — zero unresolved `speech-core` / `utf8proc` / `ooura` symbols).
 - **Still NOT executed (open gate):** On-device `PGEM10` runtime synthesis benchmark with real Supertonic-3 weights & voice styles; **do not** move into production `android/app/` or mark `PGEM10` runtime verified until on-device Russian corpus tests pass.
+
+
+## JNI handle lifetime hardening (2026-12-09)
+
+- Added `supertonic_handle_registry.h`: JNI receives opaque monotonically allocated IDs, not heap addresses of `shared_ptr` holders. Every JNI entry acquires a strong `shared_ptr` under the registry mutex; destroy erases the ID first so later acquisitions fail.
+- Added a request lifecycle mutex and a `closed` state. Begin/cancel/destroy are serialized; a stale generation token cannot call TTS cancel against a newer request. Destroy marks the handle closed and cancels the active engine epoch.
+- In-flight JNI calls retain their own strong handle reference after registry erase. The TTS object is destroyed only after the final in-flight reference is released, avoiding concurrent deletion of the holder itself.
+- Added `supertonic_handle_registry_test.cpp` for erase/acquire lifetime, concurrent acquire-vs-erase stress, and stale/double destroy. CMake host-test mode now builds both cancellation and registry tests.
+- Added `.github/workflows/supertonic-smoke-host-tests.yml` to run both C++17 host suites with AddressSanitizer and UndefinedBehaviorSanitizer.
+- **Verification boundary:** this source-level fix is not considered closed until the new workflow passes on the latest PR head. No Kotlin bridge/APK or PGEM10 test exists yet.
