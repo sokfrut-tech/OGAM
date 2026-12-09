@@ -38,3 +38,37 @@ Parent handoff: research/PROJECT_STATE_RECOVERY_HANDOFF_2026-11-23.md
 
 ## Repository state after this addendum
 The research branch head and main branch must be checked from GitHub before any subsequent writes; this addendum is not a production implementation or device validation.
+
+
+## Continuation checkpoint — 2026-12-09
+
+### Current repository state
+- Research branch: `docs/research-breeno-coloros-2026-11-22`.
+- PR #2 remains OPEN / DRAFT / NOT MERGED.
+- Latest recorded branch head after this checkpoint must be read from PR #2; the preceding verified head was `0eaa9697956316d2f6e0ca2dcc62ca7aaf314fd0`.
+- Main is not modified by the research work.
+
+### New source-level JNI lifetime mitigation
+The follow-up audit found that a heap-allocated `shared_ptr<SmokeHandle>` holder could be dereferenced concurrently with delete. This is now replaced by:
+- `research/voice/supertonic-smoke/supertonic_handle_registry.h`: mutex-protected registry of opaque integer IDs to strong `shared_ptr` values.
+- JNI entry points acquire a strong handle reference from the registry; destroy erases the ID first, closes the handle, cancels the active generation and TTS epoch. In-flight operations retain their strong reference until return.
+- `request_mutex` and `closed` serialize begin/cancel/destroy. Stale generation cancellation is ignored and cannot cancel a newer TTS request.
+- `supertonic_handle_registry_test.cpp` covers erase/acquire lifetime, concurrent acquire-vs-erase and stale/double destroy.
+- CMake host mode builds both generation-cancellation and handle-registry tests.
+- `.github/workflows/supertonic-smoke-host-tests.yml` runs the host suites with ASan and UBSan.
+
+### Verification
+- Host concurrency workflow run `48278825816` completed SUCCESS on source head `a0720b7d18635f0dbdac5847e714286b8f123a7e`.
+- The same workflow reran after README-only changes as run `48278902588` and completed SUCCESS on `cd82bf8102158a397b3f585812068724724f3787`.
+- The Android/NDK JNI cross-build has NOT yet been rerun with the registry changes.
+- The latest overall PR head may include later documentation-only commits; check PR #2 before any further writes.
+
+### Remaining gates — do not overstate
+1. The native registry mitigation is host-tested under ASan/UBSan, but the updated JNI translation unit still needs a fresh Android NDK compile/link.
+2. There is still no Kotlin `SupertonicSmokeBridge`, Android manifest/application module, or installable research smoke APK.
+3. The next implementation step is a minimal standalone research-only Android smoke app, CPU-only, with exact JNI signatures, app-private model path validation, explicit load/synthesize/cancel/unload controls, and structured runtime logs. No microphone, AudioRecord, AudioTrack, network permission, background service or production app changes.
+4. Verify hashes for the complete Supertonic-3 graph/tokenizer/voice-style asset set before packaging.
+5. Physical OPPO PGEM10 model load, Russian synthesis corpus, performance, memory and thermal measurements remain NOT TESTED.
+6. Do not move any Supertonic files into production `android/app/`; do not merge PR #2 without explicit approval.
+
+The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_DEVICE_HARNESS_READINESS_AUDIT_2026-12-09.md`.
