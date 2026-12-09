@@ -92,3 +92,39 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 - The subsequent commits update README/audit/handoff only. Production app remains unchanged.
 - Current next implementation slice: a separate research-only Android smoke application and Kotlin bridge. It must load only CPU LiteRT, accept model assets from app-private storage, expose explicit load/synthesize/cancel/unload, log duration/sample count/peak/RMS/memory, and avoid microphone, network, background services, and production `android/app/`.
 - Device install and PGEM10 Russian corpus benchmark remain NOT TESTED.
+
+
+## Latest continuation checkpoint — 2026-12-09 12:55 UTC
+
+### OGAM research harness
+
+- PR #2 remains OPEN / DRAFT / NOT MERGED. Production `android/app/` and main were not changed.
+- Standalone research Android application now exists under `research/voice/supertonic-smoke/android-app/`.
+- [Android smoke run 48303005047](https://github.com/sokfrut-tech/OGAM/actions/runs/48303005047) passed on head `7994add0f09eb5ccc7ae654369881a554350f1d8`: LiteRT 2.3.2 AAR/native hashes, C++ host test, NDK API24 arm64 JNI compile/link, ELF architecture/16 KB alignment/five JNI exports/no ORT or curl, Gradle debug APK build, native library packaging, and no INTERNET/RECORD_AUDIO permissions.
+- Uploaded artifact ID `16284238446`, ZIP SHA-256 `b36f3e514b9afd5e97d12f13081e9333af6dfcf42b5a450710eaaf6b6a8fcd92`.
+- The APK is CPU-only, offline, has a Russian test UI, copies user-selected extracted models to app-private storage, validates graph/tokenizer/voice-style filenames, loads, synthesizes and reports PCM metrics. It does not play audio and contains no model weights.
+- A Kotlin Activity teardown/nativeCreate race was found and corrected on current head `177117f0477aef84e68285dc723417f36bfbba00`: native handle publication is posted to UI thread and the handle is destroyed if the Activity has already been torn down. Worker UI updates are guarded.
+- Host ASan/UBSan tests passed on that Kotlin-fix head: [48303840574 SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48303840574).
+- Fresh Android build run [48303840354](https://github.com/sokfrut-tech/OGAM/actions/runs/48303840354) was IN_PROGRESS at this checkpoint; standard CI [48303840469](https://github.com/sokfrut-tech/OGAM/actions/runs/48303840469) was QUEUED. Refresh both before claiming current head fully green.
+
+### Remaining OGAM gates
+1. Add an exact model-asset SHA-256 manifest and validate every required graph, tokenizer and voice-style file before load.
+2. Consider a separate audio playback/listening evaluation after the first PCM-only harness passes; current app does not play sound.
+3. Install on physical OPPO PGEM10, load actual Supertonic-3 weights, run the Russian evaluation corpus, and measure load time, TTFA/RTF, PSS/RSS, CPU, temperature, battery and output quality.
+4. No production integration until device evidence and explicit approval. Do not merge PR #2.
+
+### Factory E0 / Scientific Center status
+
+- Factory PR #42 remains OPEN / DRAFT / NOT MERGED; main is still `ac365f986b9cdae3f18bf32bc68a7d62d19801aa`.
+- Added an independent synthetic event generator family `stratified_renewal_episode_clusters_v1`: 10 seeds × linked/negative-control = 20 runs, in addition to the parameter-held-out 80-run profile matrix.
+- Retrieved actual workflow logs: independent family negative-control false discoveries 0; negative-control causal overclaims 0; linked-case mean TRAIN graph F1 1.0000; linked-case mean TEST Brier skill 0.7734; causal overclaims 0.
+- The 80-run matrix exposes important weaknesses: latent common-cause dense cases average one false discovery/run; late regime-shift mean TRAIN graph F1 0.10 despite detection rate 1.0; missing/duplicate corruption creates 135.84 and 186.86 false alerts per 1,000 TEST events in the affected profiles. TRAIN graph F1 is not event-level TEST precision/recall/F1. All remain synthetic and share the same E0 evaluator.
+- Fixed UPKB CHECKPOINT_INDEX: the E0 checkpoint record had incorrectly pointed to a Markdown narrative instead of a JSON checkpoint, causing UPKB validation and one Factory Core test to fail. Added schema-valid `UPKB/PROJECTS/UNIVERSAL_AI_FACTORY/E0_PARAMETER_HELDOUT_STRESS_CHECKPOINT_2026-12-09.json` and corrected the index.
+- On PR head `4601472cb794426796596f6a18dd4aaa4441870f`, UPKB validation [48303754692], Factory Core & Scientific Center [48303754697], standard E0 benchmark [48303754868], and E0 stress/family holdout [48303754609] all passed.
+- Then the JSON checkpoint and index were marked VERIFIED; fresh CI is running on the resulting head. Refresh latest PR #42 checks before claiming the newest head green.
+
+### Next execution order
+1. Refresh Factory PR #42 latest CI after checkpoint status update.
+2. Refresh OGAM PR #2 Android NDK/Gradle and standard CI after Kotlin lifecycle fix.
+3. Implement and test exact model asset SHA-256 manifest, pinned to a known model repository revision; do not accept filename-only validation as model provenance.
+4. Keep event-level TEST precision/recall/F1 as future work requiring evaluator-only per-event labels and leakage audit.
