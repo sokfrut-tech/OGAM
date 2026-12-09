@@ -139,3 +139,23 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 - Further Kotlin review found a second edge case: if Activity teardown occurs after clearing `nativeHandle` but before the load worker starts, the previous handle could be leaked by an early worker return. The worker now destroys `previousHandle` before checking the teardown flag. This is on source head `86d8eb356f8247dc5bb7f0553606e2704d71f341`.
 - Host and Android workflows were triggered for `86d8eb3`: Android ARM64/Gradle run [48304345233], ASan/UBSan host run [48304345244], standard CI [48304345271]. They were IN_PROGRESS/PENDING when this entry was written. Refresh before marking this Kotlin fix verified.
 - A docs-only follow-up recorded model provenance in README and the audit. PR #2 remains Draft, no merge; production app untouched.
+
+
+## Continuation checkpoint — 2026-12-09 20:17 UTC
+
+### Repository / PR
+- PR #2 remains OPEN / DRAFT / NOT MERGED; latest head before this handoff append: `7e47b3aa390715b7fea9f7cd6c11a1eedd8b474c`.
+- Main remains `4095ecb39c8614f4cc8c3ab85b3f7733741e244d`; production `android/app/` unchanged.
+
+### Verified research harness
+- ARM64/API24 NDK + Gradle APK workflow [#48306663905](https://github.com/sokfrut-tech/OGAM/actions/runs/48306663905): SUCCESS on latest PR head.
+- Host C++ cancellation/registry ASan+UBSan workflow [#48306663926](https://github.com/sokfrut-tech/OGAM/actions/runs/48306663926): SUCCESS on latest PR head.
+- APK evidence artifact ID `16286436075`, digest `sha256:2dfcf71ff349da957ed46c7d7e4e86b6c3224b8ae5ee59562464065b3c0d2eb9`, expires 2026-12-23.
+- Full monorepo CI [#48306663971](https://github.com/sokfrut-tech/OGAM/actions/runs/48306663971): FAILURE. This is a pre-existing base-branch problem: main's push CI [#45643808922](https://github.com/sokfrut-tech/OGAM/actions/runs/45643808922) failed on 2026-11-25 with the same missing `@offgrid/models` alias and unavailable `pro/ui/SyncScreen/ReceivingSection`. Latest PR run additionally fails broad TypeScript, dependency-cruiser, knip and coverage gates. Android tests job itself passed. Do not mark overall OGAM CI green.
+- Native build/package/ELF and host concurrency checks are green. No physical device run or model load.
+
+### Next safe work
+1. Keep PR #2 Draft and production app untouched.
+2. Implement a pinned immutable model-export revision and per-file SHA-256 manifest for the four LiteRT graphs, tokenizer/config and voice-style JSON assets. Do not rely on filename-only folder validation.
+3. Add deterministic model asset manifest tests and reject missing, extra/changed files before native load.
+4. Only then run physical PGEM10 installation/model load/Russian synthesis and record latency, PSS/RSS, CPU, temperature, battery and audio quality. These remain NOT TESTED.
