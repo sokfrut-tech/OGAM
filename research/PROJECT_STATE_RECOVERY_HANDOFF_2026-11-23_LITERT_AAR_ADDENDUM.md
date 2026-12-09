@@ -128,3 +128,14 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 2. Refresh OGAM PR #2 Android NDK/Gradle and standard CI after Kotlin lifecycle fix.
 3. Implement and test exact model asset SHA-256 manifest, pinned to a known model repository revision; do not accept filename-only validation as model provenance.
 4. Keep event-level TEST precision/recall/F1 as future work requiring evaluator-only per-event labels and leakage audit.
+
+
+## Model provenance and Kotlin lifecycle correction — 2026-12-09
+
+- Identified candidate converted graph bundle: [Vocabook/Supertonic-3-LiteRT](https://huggingface.co/Vocabook/Supertonic-3-LiteRT), with four FP32 TFLite graphs, tokenizer/config and ten voice-style JSONs. Model card attributes conversion to PyTorch + `litert_torch.convert` from Supertone Supertonic-3 ONNX weights, base revision `3cadd1ee6394adea1bd021217a0e650ede09a323`, OpenRAIL-M license restrictions.
+- Model card reports text-encoder parity max delta 0.11 (localized, mean ~0.00025); Russian audio evaluation is mandatory.
+- New provenance audit: `research/voice/OGAM_SUPERTONIC_LITERT_MODEL_ASSET_PROVENANCE_2026-12-09.md`.
+- Converted export repository revision and per-file SHA-256 values have NOT yet been independently captured. The app validates file names/structure only. Do not treat user-selected weights as authenticated.
+- Further Kotlin review found a second edge case: if Activity teardown occurs after clearing `nativeHandle` but before the load worker starts, the previous handle could be leaked by an early worker return. The worker now destroys `previousHandle` before checking the teardown flag. This is on source head `86d8eb356f8247dc5bb7f0553606e2704d71f341`.
+- Host and Android workflows were triggered for `86d8eb3`: Android ARM64/Gradle run [48304345233], ASan/UBSan host run [48304345244], standard CI [48304345271]. They were IN_PROGRESS/PENDING when this entry was written. Refresh before marking this Kotlin fix verified.
+- A docs-only follow-up recorded model provenance in README and the audit. PR #2 remains Draft, no merge; production app untouched.
