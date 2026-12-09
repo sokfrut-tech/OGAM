@@ -119,3 +119,20 @@ The current candidate is [Vocabook/Supertonic-3-LiteRT](https://huggingface.co/V
 Important caveat: the model card reports a localized text-encoder parity maximum delta of 0.11 (mean about 0.00025) versus ONNX Runtime. Russian waveform/audio evaluation is therefore required; the model card's numerical parity is not an audio-quality guarantee.
 
 The source model base revision is recorded in `research/voice/OGAM_SUPERTONIC_LITERT_MODEL_ASSET_PROVENANCE_2026-12-09.md`. The converted export repository's immutable revision and exact SHA-256 values for the four graphs, tokenizer/config and voice styles have **not** yet been captured. The app still performs filename/structure checks only. Do not treat a selected directory as authenticated or production-ready until the exact export revision and pinned hashes are independently verified and enforced by the app.
+
+
+## Latest JNI, host and APK evidence — 2026-12-09
+
+Fresh PR checks on head `53d0ab18974b47231705c66bc582876090e1c79d`:
+
+- [Research Supertonic LiteRT ARM64 Smoke, run 48304464526](https://github.com/sokfrut-tech/OGAM/actions/runs/48304464526) — SUCCESS.
+- [Supertonic Smoke Host Concurrency Tests, run 48304464679](https://github.com/sokfrut-tech/OGAM/actions/runs/48304464679) — SUCCESS; both cancellation and handle-registry suites built and ran under ASan/UBSan.
+- The ARM64 workflow used the runner's installed Android NDK r30, API 24, and rebuilt the JNI shared library after the handle-registry and Java-callback exception changes. It also compiled and packaged the standalone debug APK with Gradle.
+- ELF inspection: AArch64 ELF64; all three `PT_LOAD` segments have `0x4000` alignment; `DT_NEEDED` includes `libLiteRt.so`, `liblog.so`, `libm.so`, `libdl.so`, and `libc.so`; no ONNX Runtime or libcurl dependency; exactly five expected JNI native exports.
+- APK: package `ai.offgridmobile.voice.research.smoke`, version `0.1.0`, min SDK 24, target SDK 35, native ABI `arm64-v8a` only. AAPT inspection confirms no INTERNET or RECORD_AUDIO permission.
+- Downloadable Actions evidence artifact: [supertonic-litert232-arm64-smoke-evidence](https://github.com/sokfrut-tech/OGAM/actions/runs/48304464526), artifact ID `16285289897`, ZIP SHA-256 `405e19a50483eb0c6b5f63670a950e18b24e48062dfdeae59977fccf831fa14a`, expiry 2026-12-23.
+- APK SHA-256 extracted from that artifact: `090ea24a89bec2c3da7360704b6e74975513b2f396648d953f34af68cbcf6175`.
+
+### Evidence boundary
+
+This closes the CI compile/package gate for the current isolated research harness, not device runtime validation. The APK contains native libraries but **does not contain model weights**. The app expects the user to select an extracted model directory, copies it into app-private storage, and checks file/folder structure; it does not yet authenticate a pinned immutable model export revision or enforce per-file SHA-256 hashes. No evidence yet of APK installation, successful model loading, Russian synthesis, audio playback/quality, latency, memory, or thermal behavior on the physical OPPO PGEM10. Production app remains unchanged; PR #2 remains Draft and unmerged.
