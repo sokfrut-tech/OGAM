@@ -210,8 +210,10 @@ class MainActivity : Activity() {
         thread(name = "supertonic-model-load") {
             val started = SystemClock.elapsedRealtime()
             try {
-                if (destroyed) return@thread
+                // Release the previous handle even if Activity teardown happened
+                // after nativeHandle was cleared but before this worker started.
                 if (previousHandle != 0L) SupertonicSmokeBridge.nativeDestroy(previousHandle)
+                if (destroyed) return@thread
                 val paths = discoverModels(root)
                 val created = SupertonicSmokeBridge.nativeCreate(
                     paths.duration.absolutePath,
