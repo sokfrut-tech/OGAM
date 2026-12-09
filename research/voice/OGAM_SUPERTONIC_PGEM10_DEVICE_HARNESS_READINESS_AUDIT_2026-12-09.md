@@ -134,3 +134,14 @@ The separate ASan/UBSan handle-registry workflow [48300819190](https://github.co
 The subsequent commit `c18958e5...` only updated this audit document. Thus the source and workflow changes under test are the same as the current PR head's implementation, with documentation appended afterwards.
 
 **Status update:** native harness build, link, ELF checks and host concurrency tests are now VERIFIED in GitHub Actions. This does not create an installable Android app or prove runtime operation on PGEM10. Kotlin bridge/APK, real Supertonic weights and device measurements remain open.
+
+
+## 9. Superseded-generation cancellation verified (2026-12-09)
+
+A further source review found that a new request generation invalidated old callbacks but did not necessarily stop the old ODE computation. The JNI adapter now cancels the previous gate generation and advances the TTS cancellation epoch before publishing a new generation token. This prevents a stale synthesis from continuing to consume CPU while the new request waits on the serialized synthesis mutex.
+
+Fresh verification on commit `8f0d5e9ae7ad9efb1d511d0649583a447d5dd44a`:
+- [ARM64 LiteRT 2.3.2 JNI build + ELF assertions — SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380850).
+- [ASan/UBSan host cancellation + handle-registry tests — SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380930).
+
+Both workflows ran after the superseded-generation change. The Android native harness remains a research library only; there is still no standalone installable smoke APK, no real Supertonic weights loaded on a phone, and no PGEM10 runtime result.
