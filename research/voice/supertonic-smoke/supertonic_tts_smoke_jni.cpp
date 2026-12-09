@@ -116,6 +116,11 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeBeginRequest(
   if (!handle) return 0;
   std::lock_guard<std::mutex> lock(handle->request_mutex);
   if (handle->closed) return 0;
+  // A new generation supersedes any previous synthesis, not merely its callbacks.
+  // Cancel the engine epoch before publishing the new token so queued/in-flight work
+  // cannot continue consuming CPU behind the new request.
+  handle->gate.cancel_all();
+  handle->tts->cancel();
   return static_cast<jlong>(handle->gate.begin_request());
 }
 
