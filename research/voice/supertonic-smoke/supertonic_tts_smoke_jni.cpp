@@ -186,15 +186,28 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeSynthesize(
           }
           const jsize n = static_cast<jsize>(length);
           jfloatArray arr = env->NewFloatArray(n);
-          if (!arr) return;
+          if (!arr) {
+            // Preserve a pending JVM exception (for example OutOfMemoryError) and
+            // unwind native synthesis immediately instead of continuing callbacks.
+            throw std::runtime_error("Unable to allocate PCM callback array");
+          }
           // Synchronous copy before returning: raw `samples` pointer never escapes callback.
           env->SetFloatArrayRegion(arr, 0, n, samples);
-          env->CallVoidMethod(callback, on_chunk_mid, arr, is_final ? JNI_TRUE : JNI_FALSE);
+          if (!env->ExceptionCheck()) {
+            env->CallVoidMethod(callback, on_chunk_mid, arr, is_final ? JNI_TRUE : JNI_FALSE);
+          }
           env->DeleteLocalRef(arr);
+          if (env->ExceptionCheck()) {
+            // Do not call Java again while an exception is pending. The outer
+            // handler preserves the original Java exception instead of masking it.
+            throw std::runtime_error("Java PCM callback failed");
+          }
         });
   } catch (const std::exception& e) {
     __android_log_print(ANDROID_LOG_ERROR, kTag, "nativeSynthesize failed: %s", e.what());
-    throw_illegal_state(env, e.what());
+    if (!env->ExceptionCheck()) {
+      throw_illegal_state(env, e.what());
+    }
   }
   handle->gate.finish(gen);
 }
