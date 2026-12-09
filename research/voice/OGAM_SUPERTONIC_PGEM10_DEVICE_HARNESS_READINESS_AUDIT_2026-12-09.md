@@ -97,3 +97,18 @@ The raw-pointer holder issue identified in section 3 has been addressed in the r
 - Added an ASan/UBSan GitHub Actions workflow for both cancellation and handle-registry host tests.
 
 This is a source-level mitigation, not yet a closed verification gate. It must pass on the latest PR head; native Android JNI integration still needs a compile/link run after this change, and the Kotlin bridge/APK is still absent. The device harness remains non-launchable until the Android smoke app is implemented. PGEM10 model execution remains NOT TESTED.
+
+
+## 7. JNI callback failure handling and refreshed Android native build (2026-12-09)
+
+- JNI chunk delivery now checks for pending Java exceptions after PCM array allocation/copy and after `onPcmChunk`. Allocation or callback failure unwinds native synthesis; a pending JVM exception is preserved rather than masked by a second `IllegalStateException`.
+- `supertonic_cancel_gate.h` explicitly includes `<cstddef>` for its public `size_t` callback signature.
+- The ARM64 LiteRT smoke workflow is now pull-request-triggered for changes under the isolated harness and workflow, not only manual dispatch.
+- The workflow's host phase uses CTest to execute both cancellation and handle-registry suites.
+- Fresh run [48300072476](https://github.com/sokfrut-tech/OGAM/actions/runs/48300072476) completed SUCCESS on commit `a1165c988dfe02cb962c8a6450c0e82200b11ca1`. Every job step passed: host cancellation test, Google Maven AAR/hash verification, pinned speech-core + utf8proc checkout and patch application, Android API 24 arm64-v8a cross-compile/link, ELF architecture/DT_NEEDED inspection, and artifact upload.
+- Fresh ASan/UBSan host registry/cancellation run [48300072443](https://github.com/sokfrut-tech/OGAM/actions/runs/48300072443) completed SUCCESS on the same commit.
+- Current PR #2 head at the time of this audit is later than the tested commit due to documentation-only follow-ups. No native source changed after `a1165c9` in those later commits.
+
+### Additional ELF assertions added after the successful run
+
+The workflow now also explicitly checks all three `PT_LOAD` segments have `0x4000` alignment and verifies exactly five JNI native entry points are exported. These new assertions are pending a fresh Actions run and must not be described as passed yet.
