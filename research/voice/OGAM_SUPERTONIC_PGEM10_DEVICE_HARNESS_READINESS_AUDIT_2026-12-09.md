@@ -84,3 +84,16 @@ A smoke success means only that the pinned model can load and synthesize a small
 | Production `android/app/` integration | BLOCKED BY POLICY UNTIL DEVICE EVIDENCE AND USER APPROVAL |
 
 No production app source, Gradle dependency, manifest, permissions, microphone/audio ownership, or voice routing was changed by this audit. No PR was merged.
+
+
+## 6. Follow-up implementation — JNI registry mitigation (2026-12-09)
+
+The raw-pointer holder issue identified in section 3 has been addressed in the research branch at source level:
+
+- New `supertonic_handle_registry.h` maps opaque integer IDs to strong `shared_ptr<SmokeHandle>` values under a mutex. JNI entry points acquire their own strong reference; destroy erases the registry entry before closing/cancelling the handle.
+- `SmokeHandle` now has a request lifecycle mutex and a closed state. Begin, cancel and destroy are serialized. A stale generation cancel is ignored and cannot advance/cancel the TTS epoch of a newer generation.
+- `nativeSynthesize` acquires a strong reference and checks closed/generation state while capturing the engine epoch. In-flight calls keep the object alive after registry erase until their final shared reference is released.
+- Added deterministic and concurrent registry host tests and wired them into CMake host-test mode.
+- Added an ASan/UBSan GitHub Actions workflow for both cancellation and handle-registry host tests.
+
+This is a source-level mitigation, not yet a closed verification gate. It must pass on the latest PR head; native Android JNI integration still needs a compile/link run after this change, and the Kotlin bridge/APK is still absent. The device harness remains non-launchable until the Android smoke app is implemented. PGEM10 model execution remains NOT TESTED.
