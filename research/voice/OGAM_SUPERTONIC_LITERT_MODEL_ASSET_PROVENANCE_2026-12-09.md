@@ -61,3 +61,25 @@ This is not proof of Russian speech quality. The text encoder discrepancy must b
 - Model asset SHA-256 manifest captured: NO.
 - App-side hash verification implemented: NO.
 - Physical OPPO PGEM10 model load/synthesis: NOT TESTED.
+
+
+## Immutable export-revision discovery — 2026-12-09
+
+A historical immutable export snapshot has now been identified from the Hugging Face commit page:
+
+- Export repository: `Vocabook/Supertonic-3-LiteRT`
+- Candidate immutable commit: `e13f931596341c35afc6939d5d9a11ff6250b4db`
+- The commit page lists 19 files: four LiteRT graphs, `tts.json`, `unicode_indexer.json`, `config.json`, and ten voice-style JSON files, plus README and Git LFS attributes.
+- Source model remains `Supertone/supertonic-3@3cadd1ee6394adea1bd021217a0e650ede09a323`.
+- Verified directly from the commit page's Git LFS pointer metadata:
+  - `vector_estimator.tflite`: 255,903,568 bytes; SHA-256/LFS OID `0c5ac14eb5f701db1f59dced2370ed55aa529d0dc55d409b1c660d728ae3d1db`.
+  - `vocoder.tflite`: 101,475,936 bytes; SHA-256/LFS OID `a575208858a77a8ae25fa1a631b58e128df2549605b4ea3348f251efeda98959`.
+- The current repository `main` tree has since changed to a single `supertonic3 -litertlm.zip` asset (commit short ID `4d2b6c7`); this is not the same directory layout as the earlier 19-file snapshot.
+
+### Still missing before pinning an app allowlist
+
+- Exact LFS SHA-256 and sizes for `duration_predictor.tflite` and `text_encoder.tflite`.
+- Exact SHA-256 and sizes for `config.json`, `tts.json`, `unicode_indexer.json`, and all ten voice-style files.
+- Byte-level retrieval/verification of the full asset set from the immutable commit.
+
+The two captured graph hashes are useful evidence but **not a complete manifest**. Do not enable model loading against this partial allowlist, do not infer missing hashes from model-card sizes, and do not claim the model bundle is authenticated. The next step is to retrieve the exact LFS pointer metadata for every required asset from the pinned commit, then add a built-in complete manifest and app-side size+SHA-256 checks.
