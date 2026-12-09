@@ -94,12 +94,14 @@ jobs:
           test -s "$APK"
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libLiteRt.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libjarvis_supertonic_smoke.so'
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" > out/elf/smoke-apk-permissions.txt
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
+          "$AAPT" dump permissions "$APK" > out/elf/smoke-apk-permissions.txt
           if grep -E "android.permission.(INTERNET|RECORD_AUDIO)" out/elf/smoke-apk-permissions.txt; then
             echo "ERROR: Offline smoke APK unexpectedly requests network or microphone permission"
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" > out/elf/smoke-apk-badging.txt
+          "$AAPT" dump badging "$APK" > out/elf/smoke-apk-badging.txt
       - name: Upload notices, ELF inspection, and standalone smoke APK
         uses: actions/upload-artifact@v4
         with:
