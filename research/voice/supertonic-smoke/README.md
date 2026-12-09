@@ -28,3 +28,11 @@ This directory contains the clean isolated native TTS-only prototype requested i
 - Added `supertonic_handle_registry_test.cpp` for erase/acquire lifetime, concurrent acquire-vs-erase stress, and stale/double destroy. CMake host-test mode now builds both cancellation and registry tests.
 - Added `.github/workflows/supertonic-smoke-host-tests.yml` to run both C++17 host suites with AddressSanitizer and UndefinedBehaviorSanitizer.
 - **Verification boundary:** this source-level fix is not considered closed until the new workflow passes on the latest PR head. No Kotlin bridge/APK or PGEM10 test exists yet.
+
+
+## JNI callback failure handling and PR build gate (2026-12-09)
+
+- JNI PCM delivery now checks for pending Java exceptions after array allocation/copy and after invoking `onPcmChunk`. If allocation or the Java callback fails, native synthesis unwinds immediately; the original pending JVM exception is preserved and is not masked by a second `IllegalStateException`.
+- `supertonic_cancel_gate.h` now explicitly includes `<cstddef>` for its public `size_t` callback signature.
+- The full ARM64 smoke workflow now runs on pull requests that touch the isolated harness or its workflow, in addition to manual dispatch. Host race tests are run through CTest so both cancellation and registry suites are exercised before the Android NDK compile/link stage.
+- **Pending evidence:** the newly-triggered PR run must pass on the final updated head. The prior successful ASan/UBSan run did not include these JNI callback edits or the latest NDK workflow changes.
