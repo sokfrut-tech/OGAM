@@ -81,3 +81,14 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 - Current PR #2 head was advanced by audit documentation after that code commit; no native source changed after the verified code head.
 - The previous note that the updated JNI translation unit still needed a fresh NDK build is superseded: that build is now VERIFIED.
 - Remaining: Kotlin bridge + standalone Android smoke APK, real model asset manifest/hash set, installation and synthesis on OPPO PGEM10. These remain NOT IMPLEMENTED / NOT TESTED.
+
+
+## Superseded-generation cancellation verification — 2026-12-09
+
+- JNI `nativeBeginRequest` now cancels the previous generation and advances the native TTS cancellation epoch before publishing the next generation token. This prevents a stale ODE run from continuing to consume CPU while the next request waits for the synthesis mutex.
+- The updated code was verified on commit `8f0d5e9ae7ad9efb1d511d0649583a447d5dd44a`:
+  - ARM64/API24 NDK compile/link + AAR hashes + ELF 16 KB LOAD alignment + five JNI exports: [48301380850 SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380850).
+  - Host cancellation/registry ASan+UBSan: [48301380930 SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380930).
+- The subsequent commits update README/audit/handoff only. Production app remains unchanged.
+- Current next implementation slice: a separate research-only Android smoke application and Kotlin bridge. It must load only CPU LiteRT, accept model assets from app-private storage, expose explicit load/synthesize/cancel/unload, log duration/sample count/peak/RMS/memory, and avoid microphone, network, background services, and production `android/app/`.
+- Device install and PGEM10 Russian corpus benchmark remain NOT TESTED.
