@@ -147,3 +147,21 @@ A fresh workflow run after the latest research-branch checkpoint also passed:
 - Re-inspection of the downloaded artifact confirms the NDK r30 AArch64/API24 shared library, three 16-KB-aligned LOAD segments, and no INTERNET / RECORD_AUDIO permission in the APK.
 
 The CI build and package evidence is now repeated on the updated documentation head. This remains build/package verification only; the physical PGEM10 runtime gate is still open.
+
+
+## Latest PR-head verification and repository CI baseline — 2026-12-09
+
+Latest research PR head: `7e47b3aa390715b7fea9f7cd6c11a1eedd8b474c`.
+
+- [Research Supertonic LiteRT ARM64 Smoke #48306663905](https://github.com/sokfrut-tech/OGAM/actions/runs/48306663905) — SUCCESS on the exact latest PR head.
+- [Supertonic Smoke Host Concurrency Tests #48306663926](https://github.com/sokfrut-tech/OGAM/actions/runs/48306663926) — SUCCESS on the exact latest PR head.
+- The ARM64 evidence artifact is `supertonic-litert232-arm64-smoke-evidence`, ID `16286436075`, digest `sha256:2dfcf71ff349da957ed46c7d7e4e86b6c3224b8ae5ee59562464065b3c0d2eb9`, expires 2026-12-23.
+- [Full OGAM monorepo CI #48306663971](https://github.com/sokfrut-tech/OGAM/actions/runs/48306663971) — FAILURE. It is not a regression introduced by this research PR: the base `main` head `4095ecb39c8614f4cc8c3ab85b3f7733741e244d` already failed its push CI in run [#45643808922](https://github.com/sokfrut-tech/OGAM/actions/runs/45643808922) on 2026-11-25 with the same missing `@offgrid/models` alias and unavailable `pro/ui/SyncScreen/ReceivingSection` module. The latest PR run shows the same broad failure class plus pre-existing TypeScript/dependency-cruiser/knip and coverage gates.
+- The latest PR CI's Android tests job passed. The research-specific NDK/APK and ASan/UBSan host workflows passed. Do not describe the overall repository CI as green.
+
+### Current technical boundary
+
+- PR #2 remains Draft, open and unmerged. Main and production `android/app/` remain untouched.
+- NDK ARM64 JNI build, 16 KB ELF segment alignment, native export/dependency checks, APK compile/package and host concurrency checks are verified in CI.
+- The APK is an offline CPU-only research harness without bundled model weights, microphone/network permissions or audio playback.
+- Physical OPPO PGEM10 installation, pinned model asset SHA-256 verification, actual model load, Russian synthesis/audio quality, latency, memory and thermal measurements remain NOT TESTED.
