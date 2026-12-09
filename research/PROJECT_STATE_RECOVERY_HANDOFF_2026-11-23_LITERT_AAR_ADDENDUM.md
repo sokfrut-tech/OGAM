@@ -159,3 +159,16 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 2. Implement a pinned immutable model-export revision and per-file SHA-256 manifest for the four LiteRT graphs, tokenizer/config and voice-style JSON assets. Do not rely on filename-only folder validation.
 3. Add deterministic model asset manifest tests and reject missing, extra/changed files before native load.
 4. Only then run physical PGEM10 installation/model load/Russian synthesis and record latency, PSS/RSS, CPU, temperature, battery and audio quality. These remain NOT TESTED.
+
+
+## Model asset provenance follow-up — 2026-12-09 20:20 UTC
+
+- Identified immutable historical LiteRT export snapshot: `Vocabook/Supertonic-3-LiteRT@e13f931596341c35afc6939d5d9a11ff6250b4db`.
+- Its commit page lists the four FP32 TFLite graphs, tokenizer/config and ten voice-style JSON assets.
+- Captured two exact Git LFS SHA-256 object IDs and sizes from the pinned commit metadata:
+  - `vector_estimator.tflite`: 255,903,568 B, SHA-256 `0c5ac14eb5f701db1f59dced2370ed55aa529d0dc55d409b1c660d728ae3d1db`.
+  - `vocoder.tflite`: 101,475,936 B, SHA-256 `a575208858a77a8ae25fa1a631b58e128df2549605b4ea3348f251efeda98959`.
+- The current model repository main branch now displays a single `supertonic3 -litertlm.zip` asset rather than the earlier expanded 19-file tree. Do not mix the archive revision with the historical expanded revision.
+- Still missing exact LFS hashes/sizes for duration predictor and text encoder, plus SHA-256 for config, tts.json, unicode_indexer.json and ten voice styles. The complete model bundle is therefore NOT authenticated and no app-side allowlist has been added.
+- Updated provenance audit: `research/voice/OGAM_SUPERTONIC_LITERT_MODEL_ASSET_PROVENANCE_2026-12-09.md`.
+- Do not fill missing digests from model-card sizes, guess hashes, or enable model load against a partial manifest. Next step is complete pointer metadata retrieval for the same immutable revision, then implement built-in full-manifest verification and tests.
