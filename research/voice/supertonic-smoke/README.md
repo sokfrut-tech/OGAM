@@ -43,3 +43,8 @@ This directory contains the clean isolated native TTS-only prototype requested i
 - `nativeBeginRequest` now calls `gate.cancel_all()` and `tts->cancel()` while holding the request lifecycle mutex before publishing the next generation token.
 - This closes a resource-use gap: invalidating stale callback generations alone would drop their PCM callbacks but could leave the old ODE synthesis consuming CPU while the new request waits on `synth_mutex`. The new path advances the model cancellation epoch as well.
 - The change is isolated to the research JNI adapter. It requires the fresh ARM64 workflow and host concurrency checks now triggered by PR changes; it is not yet included in the previous passing build evidence.
+
+
+The superseded-request cancellation change is now verified:
+- ARM64/API24 NDK build, AAR/hash verification, ELF 16 KB alignment and JNI exports: [run 48301380850](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380850) — SUCCESS.
+- ASan/UBSan cancellation and handle-registry host tests: [run 48301380930](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380930) — SUCCESS.
