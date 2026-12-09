@@ -48,3 +48,34 @@ This directory contains the clean isolated native TTS-only prototype requested i
 The superseded-request cancellation change is now verified:
 - ARM64/API24 NDK build, AAR/hash verification, ELF 16 KB alignment and JNI exports: [run 48301380850](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380850) — SUCCESS.
 - ASan/UBSan cancellation and handle-registry host tests: [run 48301380930](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380930) — SUCCESS.
+
+
+## Standalone offline Android smoke APK (2026-12-09)
+
+A separate Android application project now lives under `android-app/`. It does not include or modify the production OGAM Android app.
+
+- `android-app/app/src/main/java/ai/offgridmobile/voice/research/SupertonicSmokeBridge.java` exposes the exact static JNI methods expected by `supertonic_tts_smoke_jni.cpp`.
+- `MainActivity.kt` provides a minimal Russian UI: choose an already-extracted model directory, copy it into app-private storage, validate the four LiteRT graphs + tokenizer + voice-style folder, load on CPU, synthesize Russian text, cancel, and unload.
+- The smoke UI records sample count, peak, RMS, elapsed time and process PSS. It does not play audio; this first APK validates model load and PCM generation only.
+- The manifest requests no INTERNET, RECORD_AUDIO, foreground-service, or background permissions. It has no network client, microphone capture, service or wake-word listener.
+- Native libraries are packaged only for `arm64-v8a`: verified `libLiteRt.so` 2.3.2 and the isolated `libjarvis_supertonic_smoke.so`.
+- The APK workflow checks both native libraries are packaged and rejects INTERNET / RECORD_AUDIO permissions.
+
+### Model folder contract
+
+Select an extracted directory containing exactly one each of:
+- `duration_predictor.tflite`
+- `text_encoder.tflite`
+- `vector_estimator.tflite`
+- `vocoder.tflite`
+
+It must also contain one tokenizer directory with `unicode_indexer.json` + `tts.json`, and one voice-style directory with at least one `F1`–`F5` or `M1`–`M5` JSON. Optional `vector_estimator_L<N>.tflite` / `vocoder_L<N>.tflite` bucket siblings are preserved by the folder copy and discovered by the native backend.
+
+The selected directory is copied byte-for-byte into the app's private files directory before loading; ensure sufficient free storage for a second copy. No model weights are embedded in the APK.
+
+### Verification status
+
+- Kotlin/Java app compilation and APK packaging: **PENDING fresh PR Actions run**.
+- Native library compile/link + ELF checks and C++ host concurrency suites: verified separately as recorded above.
+- Installing the APK, loading actual model weights, Russian synthesis on physical OPPO PGEM10, audio quality, latency, memory and thermal behavior: **NOT TESTED**.
+- Do not copy any of this project into production `android/app/` and do not merge PR #2 without explicit approval.
