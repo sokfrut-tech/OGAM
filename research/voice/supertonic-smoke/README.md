@@ -136,3 +136,14 @@ Fresh PR checks on head `53d0ab18974b47231705c66bc582876090e1c79d`:
 ### Evidence boundary
 
 This closes the CI compile/package gate for the current isolated research harness, not device runtime validation. The APK contains native libraries but **does not contain model weights**. The app expects the user to select an extracted model directory, copies it into app-private storage, and checks file/folder structure; it does not yet authenticate a pinned immutable model export revision or enforce per-file SHA-256 hashes. No evidence yet of APK installation, successful model loading, Russian synthesis, audio playback/quality, latency, memory, or thermal behavior on the physical OPPO PGEM10. Production app remains unchanged; PR #2 remains Draft and unmerged.
+
+
+### Rebuilt APK evidence after documentation checkpoint
+
+A fresh workflow run after the latest research-branch checkpoint also passed:
+- [Research Supertonic LiteRT ARM64 Smoke run 48305608417](https://github.com/sokfrut-tech/OGAM/actions/runs/48305608417) — SUCCESS on head `f0f670a43bee13e7ece9a43e3fe4ad2dc5c81312`.
+- Artifact ID `16285806676`, digest `sha256:455666f02a11999af21ddc8cce10175fdbaae3c0d709d0b54e6a8d37735730f3`, expiry 2026-12-23.
+- APK SHA-256: `38efda5c250b2d05367ee838a53c2b63e4aa7882c80e3834c10d85a49c45e262`.
+- Re-inspection of the downloaded artifact confirms the NDK r30 AArch64/API24 shared library, three 16-KB-aligned LOAD segments, and no INTERNET / RECORD_AUDIO permission in the APK.
+
+The CI build and package evidence is now repeated on the updated documentation head. This remains build/package verification only; the physical PGEM10 runtime gate is still open.
