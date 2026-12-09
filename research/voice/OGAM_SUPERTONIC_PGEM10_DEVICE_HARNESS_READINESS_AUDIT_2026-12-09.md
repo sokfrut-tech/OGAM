@@ -145,3 +145,24 @@ Fresh verification on commit `8f0d5e9ae7ad9efb1d511d0649583a447d5dd44a`:
 - [ASan/UBSan host cancellation + handle-registry tests — SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48301380930).
 
 Both workflows ran after the superseded-generation change. The Android native harness remains a research library only; there is still no standalone installable smoke APK, no real Supertonic weights loaded on a phone, and no PGEM10 runtime result.
+
+
+## 10. Standalone Android smoke APK and lifecycle follow-up (2026-12-09)
+
+The isolated research Android app was implemented and built:
+- [Run 48303005047](https://github.com/sokfrut-tech/OGAM/actions/runs/48303005047) passed NDK/API24 arm64 JNI build, Gradle `:app:assembleDebug`, APK native-library packaging checks and AAPT permission checks.
+- Artifact ID `16284238446`, ZIP SHA-256 `b36f3e514b9afd5e97d12f13081e9333af6dfcf42b5a450710eaaf6b6a8fcd92`.
+- APK packages only arm64-v8a LiteRT 2.3.2 and the isolated Supertonic JNI library; it requests no INTERNET or RECORD_AUDIO permission.
+- UI selects an already-extracted model directory, copies it to app-private storage, validates required graph/tokenizer/voice-style filenames, loads CPU models, synthesizes Russian text and reports elapsed time, sample count, peak, RMS and PSS. It currently does not play audio.
+- No model files are embedded in APK. The complete model graph/tokenizer/voice-style file hash manifest has not yet been implemented.
+
+A Kotlin lifecycle race was then identified: Activity teardown during background `nativeCreate` could allow a newly created registry handle to be published after `onDestroy`, leaking the native handle. The current branch correction adds a volatile teardown flag and publishes the created handle on the UI thread; if teardown already happened, the new handle is destroyed instead. Worker UI updates are guarded after teardown.
+
+Host ASan/UBSan tests passed on the Kotlin-fix head `177117f0477aef84e68285dc723417f36bfbba00`:
+- [Run 48303840574](https://github.com/sokfrut-tech/OGAM/actions/runs/48303840574) — SUCCESS.
+
+Fresh Android NDK/Gradle verification was triggered:
+- [Run 48303840354](https://github.com/sokfrut-tech/OGAM/actions/runs/48303840354) — status must be refreshed before calling the Kotlin lifecycle correction verified.
+- Standard repository CI [run 48303840469](https://github.com/sokfrut-tech/OGAM/actions/runs/48303840469) was queued at the time of this checkpoint.
+
+**Not verified:** installation or model execution on OPPO PGEM10; model bundle hashes; Russian synthesis quality/latency; memory/thermal/battery; audible playback. The successful APK build is not device acceptance. Production `android/app/` remains unchanged and PR #2 stays Draft.
