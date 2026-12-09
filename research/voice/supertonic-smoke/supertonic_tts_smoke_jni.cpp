@@ -21,6 +21,7 @@
 
 #include "speech_core/models/litert_supertonic_tts.h"
 #include "supertonic_cancel_gate.h"
+#include "supertonic_handle_registry.h"
 
 namespace {
 
@@ -30,7 +31,14 @@ struct SmokeHandle {
   std::unique_ptr<speech_core::LiteRTSupertonicTts> tts;
   ogam::research::SupertonicCancelGate gate;
   std::mutex synth_mutex;
+  std::mutex request_mutex;
+  bool closed = false;  // guarded by request_mutex
 };
+
+ogam::research::SmokeHandleRegistry<SmokeHandle>& handle_registry() {
+  static ogam::research::SmokeHandleRegistry<SmokeHandle> registry;
+  return registry;
+}
 
 jstring throw_illegal_state(JNIEnv* env, const char* msg) {
   jclass cls = env->FindClass("java/lang/IllegalStateException");
@@ -72,8 +80,8 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeCreate(
         to_std_string(env, tokenizer_dir),
         to_std_string(env, voice_styles_dir),
         hw_accel == JNI_TRUE);
-    auto* holder = new std::shared_ptr<SmokeHandle>(std::move(handle));
-    return reinterpret_cast<jlong>(holder);
+    const auto id = handle_registry().insert(std::move(handle));
+    return static_cast<jlong>(id);
   } catch (const std::exception& e) {
     __android_log_print(ANDROID_LOG_ERROR, kTag, "nativeCreate failed: %s", e.what());
     throw_illegal_state(env, e.what());
@@ -87,12 +95,15 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeDestroy(
     jclass /*clazz*/,
     jlong handle_ptr) {
   if (!handle_ptr) return;
-  auto* holder = reinterpret_cast<std::shared_ptr<SmokeHandle>*>(handle_ptr);
-  if (*holder) {
-    (*holder)->gate.cancel_all();
-    (*holder)->tts->cancel();
+  auto handle = handle_registry().erase(static_cast<uint64_t>(handle_ptr));
+  if (!handle) return;
+  {
+    std::lock_guard<std::mutex> lock(handle->request_mutex);
+    handle->closed = true;
+    handle->gate.cancel_all();
+    if (handle->tts) handle->tts->cancel();
   }
-  delete holder;
+  // In-flight JNI calls retain a strong shared_ptr; their final release controls destruction.
 }
 
 JNIEXPORT jlong JNICALL
@@ -101,8 +112,11 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeBeginRequest(
     jclass /*clazz*/,
     jlong handle_ptr) {
   if (!handle_ptr) return 0;
-  auto* holder = reinterpret_cast<std::shared_ptr<SmokeHandle>*>(handle_ptr);
-  return static_cast<jlong>((*holder)->gate.begin_request());
+  auto handle = handle_registry().acquire(static_cast<uint64_t>(handle_ptr));
+  if (!handle) return 0;
+  std::lock_guard<std::mutex> lock(handle->request_mutex);
+  if (handle->closed) return 0;
+  return static_cast<jlong>(handle->gate.begin_request());
 }
 
 JNIEXPORT void JNICALL
@@ -112,9 +126,16 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeCancelGeneratio
     jlong handle_ptr,
     jlong generation) {
   if (!handle_ptr) return;
-  auto* holder = reinterpret_cast<std::shared_ptr<SmokeHandle>*>(handle_ptr);
-  (*holder)->gate.cancel(static_cast<uint64_t>(generation));
-  (*holder)->tts->cancel();
+  auto handle = handle_registry().acquire(static_cast<uint64_t>(handle_ptr));
+  if (!handle) return;
+  std::lock_guard<std::mutex> lock(handle->request_mutex);
+  if (handle->closed) return;
+  const uint64_t gen = static_cast<uint64_t>(generation);
+  // A stale generation must not cancel a newer request TTS epoch.
+  if (!handle->gate.is_cancelled(gen)) {
+    handle->gate.cancel(gen);
+    handle->tts->cancel();
+  }
 }
 
 JNIEXPORT void JNICALL
@@ -127,13 +148,20 @@ Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_nativeSynthesize(
     jstring language,
     jobject callback) {
   if (!handle_ptr || !callback) return;
-  auto handle = *reinterpret_cast<std::shared_ptr<SmokeHandle>*>(handle_ptr);
+  auto handle = handle_registry().acquire(static_cast<uint64_t>(handle_ptr));
+  if (!handle) return;
   const uint64_t gen = static_cast<uint64_t>(generation);
-  if (handle->gate.is_cancelled(gen)) return;
 
-  // Capture monotonic engine epoch BEFORE waiting on synth_mutex so any cancel() invoked while
-  // queued or prior to entry aborts immediately via `synthesize_with_epoch`.
-  const uint64_t epoch = handle->tts->begin_synthesis_epoch();
+  // Serialize epoch capture with begin/cancel/destroy. An acquired call cannot start
+  // after destruction has closed the handle.
+  uint64_t epoch = 0;
+  {
+    std::lock_guard<std::mutex> request_lock(handle->request_mutex);
+    if (handle->closed || handle->gate.is_cancelled(gen)) return;
+    epoch = handle->tts->begin_synthesis_epoch();
+  }
+  // Capture the engine epoch before waiting on synth_mutex: cancellation while queued
+  // advances the epoch and makes this request stale before it can synthesize.
   std::lock_guard<std::mutex> lock(handle->synth_mutex);
   if (handle->gate.is_cancelled(gen)) return;
 
