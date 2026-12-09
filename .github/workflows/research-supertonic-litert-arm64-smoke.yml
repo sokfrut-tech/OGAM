@@ -83,6 +83,12 @@ jobs:
           JNI_EXPORTS="$(grep -c 'Java_ai_offgridmobile_voice_research_SupertonicSmokeBridge_native' out/elf/defined-symbols.txt)"
           test "$JNI_EXPORTS" -eq 5
 
+      - name: Set up Java 17 for Android Gradle Plugin and Kotlin compiler
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Build isolated offline Supertonic smoke APK
         run: |
           APP_LIBS="research/voice/supertonic-smoke/android-app/app/src/main/jniLibs/arm64-v8a"
