@@ -172,3 +172,33 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 - Still missing exact LFS hashes/sizes for duration predictor and text encoder, plus SHA-256 for config, tts.json, unicode_indexer.json and ten voice styles. The complete model bundle is therefore NOT authenticated and no app-side allowlist has been added.
 - Updated provenance audit: `research/voice/OGAM_SUPERTONIC_LITERT_MODEL_ASSET_PROVENANCE_2026-12-09.md`.
 - Do not fill missing digests from model-card sizes, guess hashes, or enable model load against a partial manifest. Next step is complete pointer metadata retrieval for the same immutable revision, then implement built-in full-manifest verification and tests.
+
+
+## Continuation checkpoint — 2026-12-10 19:45 UTC
+
+### PR and scope boundary
+- PR #2 remains OPEN / DRAFT / NOT MERGED. Latest verified head: `a5004d2d593999282090a7fb2d36214cf1397b66`.
+- Base `main` remains `4095ecb39c8614f4cc8c3ab85b3f7733741e244d`.
+- PR #2 adds research/workflow files only; current PR files API reports 64 added files and no modified/deleted files. Production `android/app/` remains untouched.
+- No physical OPPO PGEM10 device test has been performed.
+
+### Fresh research-specific verification on exact PR head
+- [ARM64/API24 NDK + Gradle APK smoke #48396705516](https://github.com/sokfrut-tech/OGAM/actions/runs/48396705516) — SUCCESS on exact head `a5004d2...`.
+- [Host cancellation/registry ASan+UBSan #48396705451](https://github.com/sokfrut-tech/OGAM/actions/runs/48396705451) — SUCCESS on exact head.
+- ARM64 workflow completed C++ cancellation tests, official Google Maven LiteRT 2.3.2 AAR hash checks, pinned dependency patch application, Android API24 `arm64-v8a` JNI cross-compile/link, ELF architecture/16-KB LOAD alignment/five JNI export/no ORT or curl checks, and Gradle debug APK build.
+- APK evidence artifact ID `16332185881`, digest `sha256:c9d12143d8bf55c1fadef3522ed98fec91260e5d40ac707fb506e528574efb99`, size 6,620,187 bytes, expires 2026-12-23. [Workflow artifact page](https://github.com/sokfrut-tech/OGAM/actions/runs/48396705516).
+- APK is an offline CPU-only research harness; it contains no model weights, requests no INTERNET/RECORD_AUDIO permission, and does not play audio.
+
+### Full monorepo CI — failure classified against base
+- [PR CI #48396705526](https://github.com/sokfrut-tech/OGAM/actions/runs/48396705526) — FAILURE; do not mark repository CI green.
+- The same baseline failure class is present on base main: [main CI #45643808922](https://github.com/sokfrut-tech/OGAM/actions/runs/45643808922), dated 2026-11-25, failed Jest, type/architecture/knip and coverage gates.
+- Exact Jest comparison: both main and PR report **88 failed, 15 passed, 103 total suites** and **187 failed, 159 passed, 346 total tests**. Both show unresolved `@offgrid/models` aliases across existing tests/modules.
+- Type-check comparison shows the same missing workspace aliases in main and PR, including `@offgrid/models`, `@offgrid/sync`, `@offgrid/speech`, `@offgrid/ui` and `@offgrid/rag/documents`. This is not introduced by the isolated research-only PR.
+- The PR Android test job fails during Gradle dependency resolution because Maven Central returned HTTP 429 for Gson 2.9.1. The earlier main CI Android test job passed. Treat this PR Android failure as a transient external rate-limit observation, not as evidence of a source compile regression.
+- The PR's research-specific NDK/APK and host tests are green independently of the broader monorepo gates.
+
+### Remaining gates
+1. Pin a complete immutable model export revision and exact SHA-256 manifest for all four graphs, tokenizer/config and ten voice-style assets; enforce the manifest in the smoke app before native load. Current app checks structure/filenames, not cryptographic model identity.
+2. Install APK and load real model weights on physical OPPO PGEM10.
+3. Run Russian corpus and measure synthesis success/audio quality, load time, TTFA/RTF, PSS/RSS, CPU, temperature and battery.
+4. Only after device evidence consider audio playback and production integration. Keep PR #2 Draft; no production app changes or merge without explicit user approval.
