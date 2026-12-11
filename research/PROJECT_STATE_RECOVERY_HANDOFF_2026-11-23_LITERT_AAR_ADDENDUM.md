@@ -234,3 +234,14 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 2. Embed a built-in trusted manifest and verify every file's path, size and SHA-256 before native load. Reject partial manifests.
 3. Install on physical OPPO PGEM10, load the pinned model bundle, run Russian synthesis and record latency, PSS/RSS, CPU, temperature, battery and audio quality.
 4. Keep PR #2 Draft; no merge or production integration without explicit user approval.
+
+
+## Readback after documentation follow-up — 2026-12-11 05:24 UTC
+
+- PR #2 current head at this readback: `43649b1cf14c7cf45291e9a90da6a32782a6dedd`; it is still OPEN / DRAFT / NOT MERGED.
+- Latest source/tested head: `761f8b4c9b62fb1a2ad7a65fc029a5f50e9dc5a6`. Commits after that are documentation-only (`5438eedd...` handoff and `43649b1...` README); no app/native/test source changed.
+- Exact source-head Android verification: [#48719901879 SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901879), including four JVM layout tests, Gradle debug APK, ARM64/API24 JNI build and ELF checks.
+- Exact source-head host verification: [#48719901991 SUCCESS](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901991).
+- Documentation-only follow-up rerun [#48720235909](https://github.com/sokfrut-tech/OGAM/actions/runs/48720235909) was still building the APK at this readback; host rerun [#48720235839](https://github.com/sokfrut-tech/OGAM/actions/runs/48720235839) passed. Refresh #48720235909 before asserting the documentation-only head has a new green ARM64 run.
+- Broad monorepo CI [#48719901904](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901904) was CANCELLED after Jest/type/architecture/knip/coverage jobs had already failed. The known failures match the base-branch CI baseline; the research-specific host and ARM64 workflows are separate and green on the tested source head.
+- Main remains `4095ecb39c8614f4cc8c3ab85b3f7733741e244d`; no production `android/app/` changes.
