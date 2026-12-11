@@ -69,7 +69,11 @@ Select an extracted directory containing exactly one each of:
 - `vector_estimator.tflite`
 - `vocoder.tflite`
 
-It must also contain one tokenizer directory with `unicode_indexer.json` + `tts.json`, and one voice-style directory with at least one `F1`–`F5` or `M1`–`M5` JSON. Optional `vector_estimator_L<N>.tflite` / `vocoder_L<N>.tflite` bucket siblings are preserved by the folder copy and discovered by the native backend.
+It must also contain exactly one `config.json`, one tokenizer directory with `unicode_indexer.json` + `tts.json`, and one voice-style directory containing all ten files `F1`–`F5` and `M1`–`M5`. Duplicate required graphs/config/voice files or incomplete voice-style sets are rejected. Optional `vector_estimator_L<N>.tflite` / `vocoder_L<N>.tflite` bucket siblings are preserved by the folder copy and discovered by the native backend.
+
+The standalone app now validates this full **structural** asset contract in `ModelAssetLayout`, with JVM unit tests for complete bundles, missing voice styles, duplicate graphs and missing config. Folder replacement uses a staging directory and renames the previous valid folder to a rollback backup before promoting the new copy; if promotion fails, it attempts to restore the previous folder.
+
+**Important:** structural validation is not cryptographic model authentication. The complete pinned export SHA-256 manifest is still missing, so the app must not describe a selected folder as trusted or production-approved.
 
 The selected directory is copied byte-for-byte into the app's private files directory before loading; ensure sufficient free storage for a second copy. No model weights are embedded in the APK.
 
@@ -165,3 +169,12 @@ Latest research PR head: `7e47b3aa390715b7fea9f7cd6c11a1eedd8b474c`.
 - NDK ARM64 JNI build, 16 KB ELF segment alignment, native export/dependency checks, APK compile/package and host concurrency checks are verified in CI.
 - The APK is an offline CPU-only research harness without bundled model weights, microphone/network permissions or audio playback.
 - Physical OPPO PGEM10 installation, pinned model asset SHA-256 verification, actual model load, Russian synthesis/audio quality, latency, memory and thermal measurements remain NOT TESTED.
+
+
+## Complete structural asset validation — 2026-12-11
+
+- Added `ModelAssetLayout.kt`: requires exactly one each of the four base graphs and `config.json`, one tokenizer directory with `tts.json` + `unicode_indexer.json`, and exactly one of each ten voice-style JSON files (F1–F5/M1–M5).
+- Added JVM unit tests for valid bundle acceptance, missing voice-style rejection, duplicate required graph rejection, and missing config rejection.
+- Model folder replacement now stages and validates the incoming tree first, preserves the existing folder as a rollback backup, then promotes the staged folder. A failed promotion attempts to restore the prior folder.
+- The ARM64 workflow now runs `:app:testDebugUnitTest` before `:app:assembleDebug`.
+- This remains structure validation only; no trusted SHA-256 allowlist is embedded yet. Physical PGEM10 model load/synthesis remains NOT TESTED.
