@@ -178,3 +178,13 @@ Latest research PR head: `7e47b3aa390715b7fea9f7cd6c11a1eedd8b474c`.
 - Model folder replacement now stages and validates the incoming tree first, preserves the existing folder as a rollback backup, then promotes the staged folder. A failed promotion attempts to restore the prior folder.
 - The ARM64 workflow now runs `:app:testDebugUnitTest` before `:app:assembleDebug`.
 - This remains structure validation only; no trusted SHA-256 allowlist is embedded yet. Physical PGEM10 model load/synthesis remains NOT TESTED.
+
+
+### Verification result for structural validation — 2026-12-11
+
+On exact PR head `761f8b4c9b62fb1a2ad7a65fc029a5f50e9dc5a6`:
+- [ARM64 + JVM tests + APK build #48719901879](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901879) — SUCCESS. The `:app:testDebugUnitTest` task and `:app:assembleDebug` both completed successfully.
+- [Host cancellation/registry ASan+UBSan #48719901991](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901991) — SUCCESS.
+- Evidence artifact ID `16488908141`, digest `sha256:074b5e9fb38396e3109b02c173cb80859fffa1d2b6c98d1147d8d878679040b7`, expires 2026-12-25.
+
+The test task covers four JVM tests in `ModelAssetLayoutTest`. The APK is built and packaged but has not been installed or executed on the physical PGEM10. Structural validation must not be confused with trusted model-byte authentication; the full pinned SHA-256 manifest remains outstanding.
