@@ -156,7 +156,7 @@ class MainActivity : Activity() {
                     setStatus(
                         "Модели скопированы в приватное хранилище приложения.\n" +
                             "Размер: " + formatBytes(totalBytes) + "\n" +
-                            "Базовые графы, tokenizer и voice styles найдены.\n" +
+                            "Базовые графы, config, tokenizer и все 10 voice styles найдены.\n" +
                             "Duration graph: " + validated.duration.name
                     )
                 }
