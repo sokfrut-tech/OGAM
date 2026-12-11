@@ -1,0 +1,30 @@
+name: Supertonic Smoke Host Concurrency Tests
+
+on:
+  pull_request:
+    paths:
+      - "research/voice/supertonic-smoke/**"
+      - ".github/workflows/supertonic-smoke-host-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  host-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure C++17 host tests with ASan and UBSan
+        run: |
+          cmake -S research/voice/supertonic-smoke -B /tmp/ogam-supertonic-host             -DBUILD_HOST_RACE_TEST=ON             -DCMAKE_CXX_FLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer"             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+      - name: Build cancellation and handle-lifetime tests
+        run: cmake --build /tmp/ogam-supertonic-host --parallel 2
+      - name: Run concurrency tests
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir /tmp/ogam-supertonic-host --output-on-failure
