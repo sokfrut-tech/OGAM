@@ -202,3 +202,35 @@ The 2026-12-09 detailed gate table is in `research/voice/OGAM_SUPERTONIC_PGEM10_
 2. Install APK and load real model weights on physical OPPO PGEM10.
 3. Run Russian corpus and measure synthesis success/audio quality, load time, TTFA/RTF, PSS/RSS, CPU, temperature and battery.
 4. Only after device evidence consider audio playback and production integration. Keep PR #2 Draft; no production app changes or merge without explicit user approval.
+
+
+## Continuation checkpoint — 2026-12-11 05:23 UTC
+
+### Repository / scope
+- PR #2 remains OPEN / DRAFT / NOT MERGED.
+- Latest PR head: `761f8b4c9b62fb1a2ad7a65fc029a5f50e9dc5a6`.
+- Main remains `4095ecb39c8614f4cc8c3ab85b3f7733741e244d`.
+- PR file list confirms no production `android/app/` changes; all current work remains under `research/voice/supertonic-smoke/` and research documentation.
+- No physical OPPO PGEM10 installation or model execution has been performed.
+
+### New structural model-bundle validation
+- Added `ModelAssetLayout.kt`: requires exactly one each of four base TFLite graphs and `config.json`; one tokenizer directory with `tts.json` + `unicode_indexer.json`; and exactly one of each ten voice style JSONs F1–F5 / M1–M5.
+- Added four JVM unit tests: valid complete bundle, missing voice style rejection, duplicate required graph rejection, and missing config rejection.
+- The ARM64 build workflow now runs `:app:testDebugUnitTest` before `:app:assembleDebug`.
+- Model folder replacement now stages and validates the incoming tree first, preserves the existing model folder as a rollback backup, then promotes the staged folder. If promotion fails, it attempts to restore the previous folder.
+- This is **structural validation only**, not cryptographic model authentication. The complete pinned-export SHA-256 manifest is still missing; no trust/authenticity claim is made.
+
+### Fresh exact-head verification
+- [ARM64/API24 NDK + ELF + Gradle APK + JVM tests #48719901879](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901879) — SUCCESS on exact head `761f8b4...`.
+  - Native AArch64/API24 compile/link passed.
+  - ELF has three `PT_LOAD` segments aligned to `0x4000` (16 KB); exactly five JNI exports; no ONNX Runtime or libcurl dependency.
+  - `:app:testDebugUnitTest` and `:app:assembleDebug` both completed; APK includes `libLiteRt.so` and `libjarvis_supertonic_smoke.so`; INTERNET and RECORD_AUDIO permissions remain absent.
+  - Evidence artifact ID `16488908141`, size 6,623,258 bytes, ZIP digest `sha256:074b5e9fb38396e3109b02c173cb80859fffa1d2b6c98d1147d8d878679040b7`, expires 2026-12-25.
+- [Host cancellation/registry ASan+UBSan #48719901991](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901991) — SUCCESS on the same head.
+- [Full OGAM monorepo CI #48719901904](https://github.com/sokfrut-tech/OGAM/actions/runs/48719901904) — still IN PROGRESS at checkpoint time; Jest, type/architecture/knip and coverage jobs have already failed. The known failure class matches the existing main-branch baseline; do not mark overall monorepo CI green. Refresh final run status before reporting.
+
+### Remaining gates
+1. Retrieve complete LFS pointer metadata and byte-level hashes for all required model assets from immutable export revision `e13f931596341c35afc6939d5d9a11ff6250b4db`; the two already captured graph hashes are insufficient.
+2. Embed a built-in trusted manifest and verify every file's path, size and SHA-256 before native load. Reject partial manifests.
+3. Install on physical OPPO PGEM10, load the pinned model bundle, run Russian synthesis and record latency, PSS/RSS, CPU, temperature, battery and audio quality.
+4. Keep PR #2 Draft; no merge or production integration without explicit user approval.
