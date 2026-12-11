@@ -121,17 +121,35 @@ class MainActivity : Activity() {
                 }
 
                 val staging = File(filesDir, "$MODEL_FOLDER_NAME.staging")
-                staging.deleteRecursively()
+                if (staging.exists()) check(staging.deleteRecursively()) {
+                    "Не удалось очистить временную папку моделей."
+                }
                 check(staging.mkdirs()) { "Не удалось создать временную папку моделей." }
                 copyChildren(source, staging)
                 discoverModels(staging)
 
                 val destination = File(filesDir, MODEL_FOLDER_NAME)
-                if (destination.exists()) check(destination.deleteRecursively()) {
-                    "Не удалось заменить предыдущую копию моделей."
+                val backup = File(filesDir, "$MODEL_FOLDER_NAME.previous")
+                if (backup.exists()) check(backup.deleteRecursively()) {
+                    "Не удалось очистить предыдущую резервную копию моделей."
                 }
-                check(staging.renameTo(destination)) { "Не удалось завершить копирование моделей." }
+                if (destination.exists()) check(destination.renameTo(backup)) {
+                    "Не удалось сохранить предыдущую копию моделей."
+                }
+                try {
+                    check(staging.renameTo(destination)) {
+                        "Не удалось завершить копирование моделей."
+                    }
+                } catch (error: Exception) {
+                    if (backup.exists() && !destination.exists()) {
+                        check(backup.renameTo(destination)) {
+                            "Копирование не завершено; автоматический откат не удался. Резервная папка сохранена."
+                        }
+                    }
+                    throw error
+                }
                 val validated = discoverModels(destination)
+                if (backup.exists()) backup.deleteRecursively()
                 runOnUiThread {
                     if (destroyed || isFinishing || isDestroyed) return@runOnUiThread
                     busy = false
@@ -152,49 +170,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private data class ModelPaths(
-        val duration: File,
-        val encoder: File,
-        val vector: File,
-        val vocoder: File,
-        val tokenizerDir: File,
-        val voiceStylesDir: File,
-    )
-
-    private fun discoverModels(root: File): ModelPaths {
-        require(root.isDirectory) { "Папка моделей не найдена." }
-        fun exactlyOne(name: String): File {
-            val matches = root.walkTopDown().filter { it.isFile && it.name == name }.toList()
-            require(matches.size == 1) {
-                "Ожидается ровно один файл " + name + ", найдено: " + matches.size + "."
-            }
-            return matches.single()
-        }
-        val tokenizerDirs = root.walkTopDown().filter {
-            it.isDirectory &&
-                File(it, "unicode_indexer.json").isFile &&
-                File(it, "tts.json").isFile
-        }.toList()
-        require(tokenizerDirs.size == 1) {
-            "Не найдена единственная папка tokenizer с unicode_indexer.json и tts.json."
-        }
-        val voiceDirs = root.walkTopDown().filter { directory ->
-            directory.isDirectory && (directory.listFiles()?.any { child ->
-                child.isFile && child.name.matches(Regex("[FM][1-5]\\.json"))
-            } == true)
-        }.toList()
-        require(voiceDirs.size == 1) {
-            "Не найдена единственная папка voice_styles с файлами F1–F5/M1–M5."
-        }
-        return ModelPaths(
-            duration = exactlyOne("duration_predictor.tflite"),
-            encoder = exactlyOne("text_encoder.tflite"),
-            vector = exactlyOne("vector_estimator.tflite"),
-            vocoder = exactlyOne("vocoder.tflite"),
-            tokenizerDir = tokenizerDirs.single(),
-            voiceStylesDir = voiceDirs.single(),
-        )
-    }
+    private fun discoverModels(root: File): ModelAssetLayout.Paths =
+        ModelAssetLayout.validate(root)
 
     private fun loadModels() {
         if (busy) return
