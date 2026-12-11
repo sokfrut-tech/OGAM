@@ -95,7 +95,7 @@ jobs:
           mkdir -p "$APP_LIBS"
           cp out/litert/jni/arm64-v8a/libLiteRt.so "$APP_LIBS/libLiteRt.so"
           cp build-arm64/libjarvis_supertonic_smoke.so "$APP_LIBS/libjarvis_supertonic_smoke.so"
-          android/gradlew --no-daemon --stacktrace -p research/voice/supertonic-smoke/android-app :app:assembleDebug
+          android/gradlew --no-daemon --stacktrace -p research/voice/supertonic-smoke/android-app :app:testDebugUnitTest :app:assembleDebug
           APK="research/voice/supertonic-smoke/android-app/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libLiteRt.so'
