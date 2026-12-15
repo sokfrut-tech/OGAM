@@ -159,7 +159,7 @@ jobs:
         with:
           name: jest-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/jest-results.json
-          retention-days: 14
+          retention-days: 7
 
   coverage:
     name: coverage

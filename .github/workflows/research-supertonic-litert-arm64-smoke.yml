@@ -116,4 +116,4 @@ jobs:
             out/notices/
             out/elf/
             research/voice/supertonic-smoke/android-app/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 14
+          retention-days: 7
